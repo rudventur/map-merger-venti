@@ -254,6 +254,45 @@ function press(key) {
   render();
 }
 
+
+/* ---- touch behaviour: press on finger-down (no click delay, no focus loss), hold to repeat ---- */
+const REPEATING = new Set(["backspace"]);
+function buzz() { try { if (navigator.vibrate && matchMedia("(pointer:coarse)").matches) navigator.vibrate(6); } catch (e) {} }
+// keys are rebuilt after every press, so "was this click already handled?" is a clock, not a per-key flag
+let lastPointer = 0;
+const fromPointer = () => Date.now() - lastPointer < 900;
+function bindKey(el, key) {
+  let timer = 0, rep = 0;
+  const stop = () => { clearTimeout(timer); clearInterval(rep); timer = rep = 0; el.classList.remove("pressed"); };
+  el.addEventListener("pointerdown", e => {
+    if (e.button !== undefined && e.button > 0) return;
+    e.preventDefault();                       // the text box keeps focus (and the phone's own keyboard stays away)
+    lastPointer = Date.now(); buzz(); el.classList.add("pressed");
+    press(key);
+    if (REPEATING.has(key.action)) timer = setTimeout(() => { rep = setInterval(() => press(key), 55); }, 380);
+  });
+  ["pointerup", "pointercancel", "pointerleave"].forEach(t => el.addEventListener(t, () => { lastPointer = Date.now(); stop(); }));
+  // a click with no finger/mouse press just before it = pressed from a real keyboard (Enter/Space on the focused key)
+  el.addEventListener("click", () => { if (!fromPointer()) press(key); });
+}
+function moveCaret(dir) {
+  const t = ensureTarget(); if (!t) return;
+  const s = t.selectionStart ?? 0, e = t.selectionEnd ?? s;
+  const pos = s !== e ? (dir < 0 ? s : e) : Math.max(0, Math.min(t.value.length, s + dir));
+  try { t.focus({ preventScroll: true }); t.setSelectionRange(pos, pos); } catch (x) {}
+}
+// while the on-screen keyboard is up, keep the phone's own keyboard from covering it
+const nativeWas = new Map();
+function nativeOff(t) {
+  if (!t || nativeWas.has(t)) return;
+  nativeWas.set(t, t.getAttribute("inputmode"));
+  t.setAttribute("inputmode", "none");
+}
+function nativeBack() {   // gives every text box its own keyboard setting back
+  nativeWas.forEach((was, t) => { if (was === null) t.removeAttribute("inputmode"); else t.setAttribute("inputmode", was); });
+  nativeWas.clear();
+}
+
 /* ---- panel ---- */
 const CSS = `
 #wk-panel{position:fixed;left:0;right:0;bottom:0;z-index:2500;background:rgba(0,15,5,.97);border-top:2px solid #00ff41;
@@ -267,7 +306,8 @@ const CSS = `
 #wk-panel .wk-keys{display:flex;flex-direction:column;gap:5px}
 #wk-panel .kb-row{display:flex;gap:4px;width:100%}
 #wk-panel .key{background:#141414;border:2px solid #00ff41;border-radius:6px;color:#00ff41;font:600 .9rem "Courier New",monospace;cursor:pointer;
-  user-select:none;display:flex;align-items:center;justify-content:center;flex:1 1 0;min-width:0;height:44px;padding:3px 5px;position:relative;box-shadow:0 2px 0 #062}
+  user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation;
+  display:flex;align-items:center;justify-content:center;flex:1 1 0;min-width:0;height:clamp(40px,6.4vh,54px);padding:3px 5px;position:relative;box-shadow:0 2px 0 #062}
 #wk-panel .key small{position:absolute;top:2px;left:4px;font-size:.58rem;color:#ffe600}
 #wk-panel .key:active{transform:translateY(1px);background:#00ff41;color:#000}
 #wk-panel .key.special{border-color:#ffe600;color:#ffe600}
@@ -281,8 +321,14 @@ const CSS = `
 #wk-tab:hover{background:#00ff41;color:#000}
 #wk-panel .wk-accent{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px;font-size:.75rem;align-items:center}
 #wk-panel .wk-chip{background:#000;color:#00ff41;border:1px solid #00ff41;border-radius:4px;padding:3px 7px;cursor:pointer;font:inherit}
-@media (max-width:760px){#wk-panel .key{height:38px;font-size:.78rem;padding:2px}
+@media (max-width:760px){#wk-panel .key{height:clamp(40px,6.2vh,50px);font-size:.82rem;padding:2px}
   #wk-panel .kb-row{gap:3px}#wk-panel{padding:6px 3px 8px}}
+/* wide, short screens (phone on its side): keys shrink so the text box stays in view */
+@media (max-height:480px){#wk-panel .key{height:clamp(28px,9vh,38px)}#wk-panel{max-height:62vh}}
+#wk-panel .wk-btn,#wk-panel .wk-chip,#wk-panel select{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+@media (pointer:coarse){#wk-panel .wk-btn,#wk-panel select{min-height:40px;padding:6px 12px}#wk-panel .wk-chip{min-height:38px;min-width:38px;font-size:1rem}
+  #wk-tab{padding:8px 20px;font-size:.95rem}}
+#wk-panel .key.pressed{background:#00ff41;color:#000}
 `;
 function build() {
   if (panel) return;
@@ -291,6 +337,8 @@ function build() {
   panel.innerHTML = '<div class="wk-head"><span class="wk-title">⌨️ WORLD KEYBOARDS</span>' +
     '<select id="wk-layout" title="Keyboard layout (follows your language until you pick one)"></select>' +
     '<button type="button" class="wk-btn" id="wk-follow" title="Use the keyboard of your language">Your language</button>' +
+    '<button type="button" class="wk-btn" id="wk-left" title="Move the cursor left" aria-label="Cursor left">◀</button>' +
+    '<button type="button" class="wk-btn" id="wk-right" title="Move the cursor right" aria-label="Cursor right">▶</button>' +
     '<span class="wk-target" id="wk-target"></span>' +
     '<button type="button" class="wk-btn wk-close" id="wk-close" title="Hide the keyboard (the ⌨️ tab at the bottom brings it back)">▼ Hide</button></div>' +
     '<div class="wk-keys" id="wk-keys"></div><div class="wk-accent" id="wk-accent"></div>';
@@ -314,6 +362,13 @@ function build() {
   selectEl.addEventListener("change", () => { state.layout = selectEl.value; state.manual = true; localStorage.setItem("rvkb-layout", state.layout); render(); });
   panel.querySelector("#wk-follow").addEventListener("click", () => { state.manual = false; localStorage.removeItem("rvkb-layout"); state.layout = layoutForLang(userLang()); render(); });
   panel.querySelector("#wk-close").addEventListener("click", close);
+  [["#wk-left", -1], ["#wk-right", 1]].forEach(([sel, d]) => {
+    const b = panel.querySelector(sel); let t1 = 0, t2 = 0;
+    const stop = () => { clearTimeout(t1); clearInterval(t2); t1 = t2 = 0; };
+    b.addEventListener("pointerdown", e => { if (e.button > 0) return; e.preventDefault(); lastPointer = Date.now(); buzz(); moveCaret(d); t1 = setTimeout(() => { t2 = setInterval(() => moveCaret(d), 60); }, 380); });
+    ["pointerup", "pointercancel", "pointerleave"].forEach(t => b.addEventListener(t, () => { lastPointer = Date.now(); stop(); }));
+    b.addEventListener("click", () => { if (!fromPointer()) moveCaret(d); });
+  });
 }
 function describe(t) {
   if (!t) return "";
@@ -336,7 +391,7 @@ function render() {
           (key.id === "AltR" && state.alt)) el.classList.add("latched");
       if (!key.action && key[1] && key[1] !== key[0]) { const s = document.createElement("small"); s.textContent = state.shift ? key[0] : key[1]; el.appendChild(s); }
       el.appendChild(document.createTextNode(glyph(key)));
-      el.addEventListener("click", () => press(key));
+      bindKey(el, key);
       r.appendChild(el);
     });
     keysEl.appendChild(r);
@@ -353,13 +408,13 @@ function render() {
 /* follow focus in this page and in any same-origin frame given to watch() */
 function watch(doc) {
   try {
-    doc.addEventListener("focusin", e => { if (isText(e.target)) { target = e.target; render(); } }, true);
+    doc.addEventListener("focusin", e => { if (isText(e.target)) { target = e.target; if (isOpen()) nativeOff(target); render(); } }, true);
   } catch (e) {}
 }
 // shown or hidden is remembered on the device
 function remember(v) { try { localStorage.setItem("rvkb-state", v); } catch (e) {} }
-function open() { build(); ensureTarget(); render(); panel.classList.add("open"); tab.style.display = "none"; document.body.classList.add("wk-open"); remember("shown"); fire(); }
-function close() { build(); panel.classList.remove("open"); tab.style.display = ""; document.body.classList.remove("wk-open"); remember("hidden"); fire(); }
+function open() { build(); ensureTarget(); nativeOff(target); render(); panel.classList.add("open"); tab.style.display = "none"; document.body.classList.add("wk-open"); remember("shown"); fire(); }
+function close() { build(); nativeBack(); panel.classList.remove("open"); tab.style.display = ""; document.body.classList.remove("wk-open"); remember("hidden"); fire(); }
 function toggle() { panel && panel.classList.contains("open") ? close() : open(); }
 function isOpen() { return !!(panel && panel.classList.contains("open")); }
 function fire() { document.dispatchEvent(new CustomEvent("worldkeyboards", { detail: { open: isOpen() } })); }
