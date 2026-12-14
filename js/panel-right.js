@@ -401,6 +401,7 @@ function rpRegisterToggle() {
   sfPanels.register({
     id: 'right', el: '#rpRoot', label: 'the lists',
     side: () => (window.sfDash && sfDash.isPhone()) ? 'bottom' : 'right', remember: false,
+    back: () => !!(window.sfDash && sfDash.isPhone()),   // phone: the sheet is an overlay, so Back closes it
     read: () => window.sfDash ? sfDash.isPanelOpen('right') : !document.getElementById('rpRoot').classList.contains('rp-collapsed'),
     apply: open => {
       if (window.sfDash) sfDash.setPanelOpen('right', open);

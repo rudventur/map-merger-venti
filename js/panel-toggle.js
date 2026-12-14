@@ -34,8 +34,17 @@
 //  Every change also sets body.sf-hidden-<id> while the panel is hidden,
 //  so page CSS can react (for example the top bar frees its height).
 //
-//  Public: window.sfPanels — register, toggle, set, isOpen, sync, saved,
-//  save, STORE_KEY.
+//  THREE SIZES (levels: true, added 2026-12-12). Instead of hide / show, the toggle
+//  cycles  full → icon + title → icon only → full  (SIZE_NEXT below flips the order):
+//    full   everything       title  the header only (el gets .sf-panel-title)
+//    icon   hidden like before (.sf-panel-collapsed / apply(false), body.sf-hidden-<id>)
+//  body.sf-size-<id>-title is set at title size. Saved as true | 'title' | 'icon'.
+//  BACK BUTTON (back: true, or a function that returns true when it applies):
+//  while the panel is open, the Back button closes it (needs rvView.backPush from
+//  rvView.js; without it the panel simply has no Back behaviour).
+//
+//  Public: window.sfPanels — register, toggle, set, setSize, size, isOpen, sync,
+//  saved, save, STORE_KEY.
 // ═══════════════════════════════════════════════════════════════
 
 (function () {
@@ -64,11 +73,32 @@ function save(id, open) {
   try { localStorage.setItem(STORE_KEY, JSON.stringify(all)); } catch (e) {}
 }
 
+// Sizes (levels panels): 'full' | 'title' | 'icon'. Older saves: false → icon, 'small' → title.
+const SIZE_NEXT = { full: 'title', title: 'icon', icon: 'full' };
+const SIZE_LABEL = {
+  full:  { icon: '▣', label: 'full',  words: 'full size',      next: 'icon and title' },
+  title: { icon: '▭', label: 'title', words: 'icon and title', next: 'the icon only' },
+  icon:  { icon: '◻', label: 'icon',  words: 'icon only',      next: 'full size' }
+};
+function savedSize(id, fallback) {
+  const v = loadAll()[id];
+  if (v === false || v === 'icon' || v === 'hidden') return 'icon';
+  if (v === 'title' || v === 'small') return 'title';
+  if (v === true) return 'full';
+  return fallback || 'full';
+}
+function saveSize(id, size) {
+  const all = loadAll();
+  all[id] = size === 'full' ? true : size;
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(all)); } catch (e) {}
+}
+
 // ── State ──
 function elOf(p) { return typeof p.el === 'string' ? document.querySelector(p.el) : p.el; }
 function isOpen(id) {
   const p = panels[id];
   if (!p) return false;
+  if (p.levels) return p.size !== 'icon';
   if (p.read) return !!p.read();
   const el = elOf(p);
   return !!el && !el.classList.contains('sf-panel-collapsed');
@@ -81,11 +111,40 @@ function set(id, open, opts) {
   const p = panels[id];
   if (!p) return;
   open = !!open;
+  if (p.levels) { setSize(id, open ? 'full' : 'icon', opts); return; }
   if (p.apply) p.apply(open); else defaultApply(p, open);
   if (p.remember !== false && !(opts && opts.noSave)) save(id, open);
   sync(id);
 }
-function toggle(id) { set(id, !isOpen(id)); }
+function setSize(id, size, opts) {
+  const p = panels[id];
+  if (!p || !SIZE_NEXT[size]) return;
+  p.size = size;
+  const open = size !== 'icon';
+  if (p.apply) p.apply(open); else defaultApply(p, open);
+  const el = elOf(p);
+  if (el) el.classList.toggle('sf-panel-title', size === 'title');
+  document.body.classList.toggle('sf-size-' + id + '-title', size === 'title');
+  if (p.remember !== false && !(opts && opts.noSave)) saveSize(id, size);
+  sync(id);
+}
+function toggle(id) {
+  const p = panels[id];
+  if (p && p.levels) { setSize(id, SIZE_NEXT[p.size || 'full']); return; }
+  set(id, !isOpen(id));
+}
+
+// Back button: close an open panel instead of leaving the page (rvView.backPush, see rvView.js)
+function backSync(id) {
+  const p = panels[id];
+  if (!p || !p.back || !window.rvView || !rvView.backPush || p._booting) return;
+  const wants = typeof p.back === 'function' ? !!p.back() : true;
+  if (isOpen(id) && wants && !p._back) {
+    p._back = rvView.backPush(() => { p._back = 0; set(id, false); });
+  } else if ((!isOpen(id) || !wants) && p._back) {
+    const b = p._back; p._back = 0; rvView.backDrop(b);
+  }
+}
 
 // Bring every toggle for this panel (header button, edge tab) up to date.
 function sync(id) {
@@ -103,8 +162,18 @@ function sync(id) {
     if (icon) icon.textContent = open ? icons.open : icons.closed;
     const label = b.querySelector('.sf-pt-label');
     if (label) label.textContent = open ? (label.dataset.open || 'hide') : (label.dataset.closed || 'show');
+    if (p.levels) {   // three sizes: the header button shows the size it is at and says what a click does
+      const L = SIZE_LABEL[p.size || 'full'];
+      b.title = 'Showing ' + L.words + ' (' + p.label + '). Click for ' + L.next + '.';
+      b.setAttribute('data-explain', 'Showing ' + L.words + ' (' + p.label + '). Each click goes full, then icon and title, then icon only, then full again. Your choice is remembered on this device.');
+      if (open) {
+        if (icon) icon.textContent = L.icon;
+        if (label) label.textContent = L.label;
+      }
+    }
   });
   document.body.classList.toggle('sf-hidden-' + id, !open);
+  backSync(id);
 }
 
 function register(cfg) {
@@ -113,8 +182,11 @@ function register(cfg) {
   panels[p.id] = p;
   // Panels with their own state (read/apply) restore themselves; the rest
   // start the way they were left on this device.
-  if (!p.read) set(p.id, p.remember !== false ? saved(p.id, p.open) : p.open, { noSave: true });
+  p._booting = true;   // no Back step for the state a panel starts in
+  if (p.levels) setSize(p.id, p.remember !== false ? savedSize(p.id, p.open === false ? 'icon' : 'full') : (p.open === false ? 'icon' : 'full'), { noSave: true });
+  else if (!p.read) set(p.id, p.remember !== false ? saved(p.id, p.open) : p.open, { noSave: true });
   else sync(p.id);
+  p._booting = false;
 }
 
 // One listener for every toggle button and tab on the page.
@@ -157,6 +229,7 @@ function injectStyle() {
     }
     .sf-ptab:hover, .sf-ptab:focus-visible { filter: brightness(1.15); outline: none; }
     .sf-panel-collapsed > .sf-pbody { display: none; }
+    .sf-panel-title > .sf-pbody { display: none; }
   `;
   const style = document.createElement('style');
   style.id = 'sfPanelStyle';
@@ -165,6 +238,6 @@ function injectStyle() {
 }
 injectStyle();
 
-window.sfPanels = { register, toggle, set, isOpen, sync, saved, save, STORE_KEY };
+window.sfPanels = { register, toggle, set, setSize, size: id => (panels[id] && panels[id].size) || (isOpen(id) ? 'full' : 'icon'), isOpen, sync, saved, save, STORE_KEY };
 
 })();
