@@ -166,7 +166,7 @@ function sync(id) {
       const L = SIZE_LABEL[p.size || 'full'];
       b.title = 'Showing ' + L.words + ' (' + p.label + '). Click for ' + L.next + '.';
       b.setAttribute('data-explain', 'Showing ' + L.words + ' (' + p.label + '). Each click goes full, then icon and title, then icon only, then full again. Your choice is remembered on this device.');
-      if (open) {
+      if (!b.classList.contains('sf-ptab')) {   // edge tabs keep their chevron and "show" words
         if (icon) icon.textContent = L.icon;
         if (label) label.textContent = L.label;
       }
