@@ -567,6 +567,7 @@ function lpRegisterToggle() {
   sfPanels.register({
     id: 'left', el: '#lpRoot', label: 'the dashboard',
     side: () => (window.sfDash && sfDash.isPhone()) ? 'bottom' : 'left', remember: false,
+    back: () => !!(window.sfDash && sfDash.isPhone()),   // phone: the sheet is an overlay, so Back closes it
     read: () => window.sfDash ? sfDash.isPanelOpen('left') : !document.getElementById('lpRoot').classList.contains('lp-collapsed'),
     apply: open => {
       if (window.sfDash) sfDash.setPanelOpen('left', open);

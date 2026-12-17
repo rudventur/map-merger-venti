@@ -266,16 +266,10 @@ canvas#world{position:fixed;inset:0;z-index:1}
 <!-- VIEW MODE MENU (logo click) — kept outside .hud so its overflow-x:auto
      (which forces overflow-y:auto too) can't clip a menu below the 50px header bar. -->
 <div class="view-menu" id="viewMenu">
-  <button onclick="setView('horizontal')">Full Screen Horizontal</button>
-  <button onclick="setView('panoramic')">Full Screen Panoramic</button>
-  <button onclick="setView('normal')">Normal / Default Browser</button>
-  <div class="menu-sep"></div>
-  <button class="settings-toggle" onclick="toggleSettingsSubmenu(event)">Settings One</button>
-  <div class="view-submenu" id="viewSubmenu">
-    <button onclick="setView('horizontal')">&#8618; Panoramic — Locked</button>
-    <button onclick="setView('panoramic')">&#8618; Panoramic — Default Rotation</button>
-    <button onclick="setView('vertical')">&#8618; Full Screen Vertical</button>
-  </div>
+  <button onclick="setView('horizontal')">&#9974; Full screen &mdash; Landscape (locked wide)</button>
+  <button onclick="setView('vertical')">&#9974; Full screen &mdash; Portrait (locked tall)</button>
+  <button onclick="setView('panoramic')">&#9974; Full screen &mdash; Auto-rotate (follows phone)</button>
+  <button onclick="setView('normal')">Normal browser view</button>
 </div>
 
 <!-- REDIRECT — big modal; destinations open in a new tab carrying the current view mode -->
@@ -395,12 +389,12 @@ function toggleViewMenu(e) {
 }
 function closeViewMenu() {
   document.getElementById('viewMenu').classList.remove('show');
-  document.getElementById('viewSubmenu').classList.remove('open');
-  document.querySelector('.settings-toggle').classList.remove('open');
+  var vsm = document.getElementById('viewSubmenu'); if (vsm) vsm.classList.remove('open');
+  var stg = document.querySelector('.settings-toggle'); if (stg) stg.classList.remove('open');
 }
 function toggleSettingsSubmenu(e) {
   e.stopPropagation();
-  document.getElementById('viewSubmenu').classList.toggle('open');
+  var vsm = document.getElementById('viewSubmenu'); if (vsm) vsm.classList.toggle('open');
   e.currentTarget.classList.toggle('open');
 }
 

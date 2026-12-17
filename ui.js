@@ -8,7 +8,7 @@ var busStops = [];
 var waterBodies = [];
 var boatNearWater = false;
 
-// ── View mode (Full Screen Horizontal / Panoramic / Vertical / Normal) ──
+// ── View mode (Landscape locked / Portrait locked / Auto-rotate / Normal; keys: horizontal / vertical / panoramic / normal) ──
 // Shared with snout-first.html and translator_v7.html via the same
 // localStorage key, so "Redirect" can carry the current mode across tabs.
 var VIEW_MODE_KEY = 'rvViewMode';
