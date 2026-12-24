@@ -3224,5 +3224,355 @@ document.getElementById('base-lang-select').addEventListener('change',e=>WorldKe
   if(q.get('keyboard')==='1')WorldKeyboards.open();
 })();
 </script>
+
+<script>
+const GT_CSS="\n/* ===== GRAMMAR TREE (added) ===== */\n#gt-toggle{background:rgba(255,255,255,.04);border:1px solid var(--green);color:var(--green);border-radius:4px;padding:3px 7px;font-family:'Fira Code',monospace;font-size:10px;cursor:pointer;white-space:nowrap}\n#gt-overlay{display:none;position:fixed;inset:0;z-index:2600;background:rgba(0,0,0,.8);align-items:center;justify-content:center}\n#gt-overlay.open{display:flex}\n#gt-box{width:min(1100px,97vw);height:min(94vh,1000px);background:#0b0f14;border:1px solid var(--green);border-radius:10px;display:flex;flex-direction:column;color:var(--text);font-family:'Fira Code',monospace}\n#gt-bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 10px;border-bottom:1px solid var(--border)}\n#gt-bar .gt-title{font-family:'Orbitron',sans-serif;color:var(--green);font-size:14px;margin-right:auto}\n#gt-bar select,#gt-bar input,#gt-bar button,.gt-btn{background:rgba(255,255,255,.04);border:1px solid var(--border);color:var(--text);border-radius:5px;padding:5px 8px;font-family:'Fira Code',monospace;font-size:12px}\n#gt-bar input{width:150px}\n#gt-bar button,.gt-btn{cursor:pointer}\n#gt-main{flex:1;display:flex;min-height:0}\n#gt-tree{width:40%;overflow:auto;padding:8px 6px;border-right:1px solid var(--border)}\n#gt-detail{flex:1;overflow:auto;padding:12px 16px}\n.gt-node{margin:1px 0}\n.gt-row{display:flex;align-items:center;gap:4px;border-radius:4px;padding:3px 4px;cursor:pointer;font-size:12px;line-height:1.3}\n.gt-row:hover{background:rgba(0,255,65,.08)}\n.gt-row.sel{background:rgba(0,255,65,.18);color:#fff}\n.gt-arrow{width:16px;flex:none;text-align:center;color:var(--dim);font-size:9px;cursor:pointer;padding:2px 0}\n.gt-arrow.leaf{visibility:hidden}\n.gt-kids{margin-left:14px;border-left:1px dotted var(--border);padding-left:4px}\n.gt-kids.closed{display:none}\n.gt-dot{color:var(--amber);font-size:10px}\n.gt-full{color:var(--green);font-size:9px;border:1px solid var(--green);border-radius:3px;padding:0 3px;margin-left:4px}\n.gt-crumb{color:var(--dim);font-size:11px;margin-bottom:6px}\n.gt-h{font-family:'Orbitron',sans-serif;color:var(--green);font-size:20px;margin:0 0 8px}\n.gt-text{font-size:13px;line-height:1.55;margin:6px 0}\n.gt-sub{color:var(--amber);font-size:11px;letter-spacing:1px;text-transform:uppercase;margin:14px 0 6px}\n.gt-ex{display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap;background:rgba(255,255,255,.03);border:1px solid var(--border);border-radius:6px;padding:6px 8px;margin:5px 0}\n.gt-ex-t{font-size:15px;color:#fff}\n.gt-ex-pr{color:var(--cyan);font-size:12px}\n.gt-ex-ipa{color:var(--purple);font-size:12px}\n.gt-ex-en{color:var(--dim);font-size:12px;width:100%}\n.gt-say{background:none;border:1px solid var(--border);border-radius:4px;cursor:pointer;font-size:13px;padding:1px 6px;color:var(--text)}\n.gt-say.speaking{border-color:var(--green);box-shadow:0 0 6px var(--green)}\n.gt-say:disabled{opacity:.35;cursor:default}\n.gt-table{border-collapse:collapse;margin:6px 0;font-size:12px;max-width:100%}\n.gt-table th,.gt-table td{border:1px solid var(--border);padding:4px 7px;text-align:left;vertical-align:top}\n.gt-table th{color:var(--cyan);font-weight:normal;background:rgba(0,240,255,.05)}\n.gt-letters{display:flex;flex-wrap:wrap;gap:5px;margin:6px 0}\n.gt-letter{min-width:34px;min-height:34px;background:rgba(255,255,255,.04);border:1px solid var(--border);border-radius:5px;color:#fff;font-size:16px;cursor:pointer;padding:3px 6px}\n.gt-letter:hover{border-color:var(--green)}\n.gt-note{color:var(--dim);font-size:11px;margin-top:10px}\n.gt-kids-list{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}\n@media (max-width:700px){\n  #gt-box{width:100vw;height:100vh;border-radius:0}\n  #gt-main{flex-direction:column}\n  #gt-tree{width:auto;max-height:42%;border-right:none;border-bottom:1px solid var(--border)}\n  #gt-bar .gt-title{width:100%}\n  #gt-bar input{flex:1;min-width:90px}\n}\n";
+
+// ========================================================================
+//  GRAMMAR TREE — the grammar branch of the linguistic tree.
+//  A clickable tree: Languages (by family) > language > grammar topics >
+//  sub-topics, with explanations, examples, pronunciation (browser voice),
+//  sound spelling (IPA) and tables.
+//
+//  HOW TO ADD A LANGUAGE: add an entry to GRAMMAR_TREE_DATA keyed by the
+//  language code used in LANGUAGES. Every language without its own entry
+//  still gets a small tree built from what the translator already knows
+//  (alphabet, hello + pronunciation, family, short grammar note, word order).
+//
+//  Node shape: {t:title, d:explanation, ex:[[text, how-to-say, ipa, meaning]],
+//               tbl:{head:[...],rows:[[...]]}, alpha:true, wo:true, kids:[...]}
+// ========================================================================
+const GRAMMAR_TREE_DATA={
+en:{
+ t:'English grammar',
+ d:'English builds meaning mostly with word order and small helper words, not with word endings. It has no grammatical gender for nouns, and only a few leftover case forms (in pronouns).',
+ kids:[
+  {t:'Word order',wo:true,d:'The usual order is Subject – Verb – Object: who does it, what they do, what it is done to. Changing the order changes the meaning.',
+   ex:[['The dog bites the man.','thuh dog bites thuh man','ðə dɒɡ baɪts ðə mæn',''],['The man bites the dog.','thuh man bites thuh dog','ðə mæn baɪts ðə dɒɡ','Same words, different meaning.']]},
+  {t:'Parts of speech',d:'The kinds of words. Click a kind to see what it does and examples.',kids:[
+   {t:'Nouns',d:'Name a person, place, thing or idea. Most nouns add -s or -es for more than one.',ex:[['cat → cats','kat, kats','kæt, kæts',''],['box → boxes','boks, BOK-siz','bɒks, ˈbɒksɪz',''],['child → children','chyld, CHIL-druhn','tʃaɪld, ˈtʃɪldrən','irregular plural']]},
+   {t:'Pronouns',d:'Stand in for a noun: I, you, he, she, it, we, they. They change form by their job in the sentence (see Cases).',ex:[['I see her.','eye see her','aɪ siː hɜː',''],['She sees me.','she sees me','ʃiː siːz miː','']]},
+   {t:'Verbs',d:'Say an action or a state. They change for time (tense) and for he/she/it in the present.',ex:[['I walk','eye wawk','aɪ wɔːk',''],['she walks','she wawks','ʃiː wɔːks',''],['to be','tuh bee','tə biː','am / is / are']]},
+   {t:'Adjectives',d:'Describe a noun. They go before the noun and do not change for gender or number.',ex:[['a big red house','uh big red hows','ə bɪɡ rɛd haʊs',''],['big, bigger, biggest','big, BIG-er, BIG-ist','bɪɡ, ˈbɪɡə, ˈbɪɡɪst','comparing']]},
+   {t:'Adverbs',d:'Describe a verb, an adjective or another adverb. Many end in -ly.',ex:[['She sings beautifully.','she sings BYOO-ti-fuh-lee','ʃiː sɪŋz ˈbjuːtɪfəli',''],['very quickly','VEH-ree KWIK-lee','ˈvɛri ˈkwɪkli','']]},
+   {t:'Articles',d:'"a" / "an" (one of many, not known yet) and "the" (a known one). Polish has no articles.',ex:[['a dog','uh dog','ə dɒɡ','some dog'],['an apple','uhn AP-uhl','ən ˈæpəl','"an" before a vowel sound'],['the dog','thuh dog','ðə dɒɡ','that dog we know']]},
+   {t:'Prepositions',d:'Small words that show place, time or direction: in, on, at, to, from, with.',ex:[['in the house','in thuh hows','ɪn ðə haʊs',''],['at five o\'clock','at fyve uh-KLOK','æt faɪv əˈklɒk','']]},
+   {t:'Conjunctions',d:'Join words or sentences: and, but, or, because, if.',ex:[['tea and coffee','tee and KOF-ee','tiː ənd ˈkɒfi',''],['I stayed because it rained.','eye stayed bi-KOZ it raynd','aɪ steɪd bɪˈkɒz ɪt reɪnd','']]},
+   {t:'Numerals',d:'Number words: one, two, three… first, second, third…',ex:[['one, two, three','wun, too, three','wʌn, tuː, θriː',''],['the first day','thuh furst day','ðə fɜːst deɪ','']]},
+   {t:'Interjections',d:'Short feeling words, often with an exclamation mark.',ex:[['Oh!','oh','əʊ',''],['Wow!','wow','waʊ','']]}
+  ]},
+  {t:'Nouns',d:'Nouns have number (one / more) and a possessive form. No gender.',kids:[
+   {t:'Plurals',d:'Usually add -s. After s, x, ch, sh add -es. Nouns ending in consonant + y change y to -ies. Some are irregular.',
+    tbl:{head:['one','more','note'],rows:[['book','books','add -s'],['bus','buses','add -es'],['city','cities','y → ies'],['man','men','irregular'],['mouse','mice','irregular'],['sheep','sheep','same']]}},
+   {t:'Possessive',d:'Add \'s to show owning. For plurals ending in s, add only \'.',ex:[['Anna\'s book','AN-uhz book','ˈænəz bʊk',''],['the dogs\' bones','thuh dogz bohnz','ðə dɒɡz bəʊnz','']]}
+  ]},
+  {t:'Pronouns',d:'Personal pronouns change form by job: subject, object, possessive.',
+   tbl:{head:['subject','object','my/your…','mine/yours…'],rows:[['I','me','my','mine'],['you','you','your','yours'],['he','him','his','his'],['she','her','her','hers'],['it','it','its','its'],['we','us','our','ours'],['they','them','their','theirs']]}},
+  {t:'Cases',d:'Old English had cases, but modern English keeps them mostly in pronouns. Nouns show "of" with the possessive \'s.',kids:[
+   {t:'Subject form',d:'The doer: I, he, she, we, they.',ex:[['He called me.','hee kawld me','hiː kɔːld miː','"He" does the calling.']]},
+   {t:'Object form',d:'The receiver: me, him, her, us, them. Also after prepositions.',ex:[['I called him.','eye kawld him','aɪ kɔːld hɪm',''],['Come with us.','kum with us','kʌm wɪð ʌs','']]},
+   {t:'Possessive form',d:'Owning: my, your, his, her, its, our, their; and noun + \'s.',ex:[['my house','my hows','maɪ haʊs',''],['the king\'s horse','thuh kingz hors','ðə kɪŋz hɔːs','']]}
+  ]},
+  {t:'Verbs',d:'English verbs use helper verbs (do, be, have, will) a lot.',kids:[
+   {t:'To be',d:'The most irregular verb.',tbl:{head:['person','present','past'],rows:[['I','am','was'],['you','are','were'],['he / she / it','is','was'],['we / you / they','are','were']]}},
+   {t:'Regular and irregular',d:'Regular verbs add -ed in the past. Many common verbs are irregular.',tbl:{head:['base','past','past participle'],rows:[['walk','walked','walked'],['go','went','gone'],['see','saw','seen'],['eat','ate','eaten'],['take','took','taken']]}}
+  ]},
+  {t:'Tenses',d:'The main time forms. Click one for how it is built and when it is used.',kids:[
+   {t:'Present simple',d:'Habits, facts, routines. he/she/it adds -s.',ex:[['I work every day.','eye wurk EV-ree day','aɪ wɜːk ˈɛvri deɪ',''],['She works in London.','she wurks in LUN-duhn','ʃiː wɜːks ɪn ˈlʌndən','']]},
+   {t:'Present continuous',d:'am/is/are + verb-ing. Happening now or around now.',ex:[['I am working now.','eye am WUR-king now','aɪ æm ˈwɜːkɪŋ naʊ','']]},
+   {t:'Past simple',d:'Finished in the past. -ed, or an irregular form.',ex:[['I worked yesterday.','eye wurkt YES-ter-day','aɪ wɜːkt ˈjɛstədeɪ',''],['We went home.','wee went hohm','wiː wɛnt həʊm','']]},
+   {t:'Past continuous',d:'was/were + verb-ing. Going on at a past moment.',ex:[['I was working when you called.','eye woz WUR-king wen yoo kawld','aɪ wɒz ˈwɜːkɪŋ wɛn juː kɔːld','']]},
+   {t:'Present perfect',d:'have/has + past participle. Past action linked to now, or experience.',ex:[['I have worked here for two years.','eye hav wurkt heer for too yeerz','aɪ hæv wɜːkt hɪə fɔː tuː jɪəz',''],['Have you ever been to Poland?','hav yoo EV-er been tuh POH-luhnd','hæv juː ˈɛvə biːn tə ˈpəʊlənd','']]},
+   {t:'Past perfect',d:'had + past participle. Earlier than another past moment.',ex:[['I had worked before lunch.','eye had wurkt bi-FOR lunch','aɪ hæd wɜːkt bɪˈfɔː lʌntʃ','']]},
+   {t:'Future (will)',d:'will + base verb. Decisions, promises, predictions.',ex:[['I will work tomorrow.','eye wil wurk tuh-MOR-oh','aɪ wɪl wɜːk təˈmɒrəʊ','']]},
+   {t:'Future (going to)',d:'am/is/are going to + base verb. Plans and things clearly about to happen.',ex:[['I am going to work tomorrow.','eye am GOH-ing tuh wurk tuh-MOR-oh','aɪ æm ˈɡəʊɪŋ tə wɜːk təˈmɒrəʊ','']]}
+  ]},
+  {t:'Questions',d:'Yes/no questions put a helper verb first. Question words (who, what, where, when, why, how) go at the start.',
+   ex:[['Do you speak English?','doo yoo speek ING-glish','duː juː spiːk ˈɪŋɡlɪʃ',''],['Where do you live?','wair doo yoo liv','wɛə duː juː lɪv','']]},
+  {t:'Negation',d:'Use do/does/did + not + base verb. "be" and helpers just add not.',
+   ex:[['I do not know.','eye doo not noh','aɪ duː nɒt nəʊ','short: I don\'t know'],['She is not here.','she iz not heer','ʃiː ɪz nɒt hɪə','short: She isn\'t here']]}
+ ]},
+pl:{
+ t:'Gramatyka polska — Polish grammar',
+ d:'Polish changes word endings a lot: nouns, pronouns and adjectives change by case, gender and number, and verbs change by person. Because the endings show who does what, the word order is free.',
+ kids:[
+  {t:'Word order',wo:true,d:'The usual order is Subject – Verb – Object, but any order is possible because the endings show the roles. Other orders add feeling or stress.',
+   ex:[['Pies gryzie człowieka.','pyes GRY-zyeh chwoh-VYE-kah','pjɛs ˈɡrɨʑɛ t͡ʂwɔˈvjɛka','The dog bites the man.'],['Człowieka gryzie pies.','chwoh-VYE-kah GRY-zyeh pyes','t͡ʂwɔˈvjɛka ˈɡrɨʑɛ pjɛs','Same meaning: the dog bites the man (stress on the dog).']]},
+  {t:'Parts of speech (części mowy)',d:'The kinds of words. Click a kind to see what it does and examples.',kids:[
+   {t:'Nouns (rzeczowniki)',d:'Name a person, place, thing or idea. Every noun has a gender, and changes by case and number.',ex:[['kot','kot','kɔt','cat'],['dom','dom','dɔm','house'],['książka','KSHOWN-shkah','ˈkɕɔ̃ʂka','book']]},
+   {t:'Pronouns (zaimki)',d:'Stand in for a noun: ja, ty, on, ona, ono, my, wy, oni, one. They change by case.',ex:[['ja','yah','ja','I'],['ty','tih','tɨ','you'],['on, ona, ono','on, OH-nah, OH-noh','ɔn, ˈɔna, ˈɔnɔ','he, she, it']]},
+   {t:'Verbs (czasowniki)',d:'Say an action or a state. They change by person, number, time and aspect.',ex:[['czytać','CHIH-tach','ˈt͡ʂɨtat͡ɕ','to read'],['być','bihch','bɨt͡ɕ','to be'],['mieć','myech','mjɛt͡ɕ','to have']]},
+   {t:'Adjectives (przymiotniki)',d:'Describe a noun and match its gender, number and case. They usually go before the noun.',ex:[['duży dom','DOO-zhih dom','ˈduʐɨ dɔm','big house (masculine)'],['duża książka','DOO-zhah KSHOWN-shkah','ˈduʐa ˈkɕɔ̃ʂka','big book (feminine)'],['duże okno','DOO-zheh OK-noh','ˈduʐɛ ˈɔknɔ','big window (neuter)']]},
+   {t:'Adverbs (przysłówki)',d:'Describe a verb or adjective. Often end in -o or -e.',ex:[['szybko','SHIB-koh','ˈʂɨpkɔ','quickly'],['dobrze','DOB-zheh','ˈdɔbʐɛ','well']]},
+   {t:'Prepositions (przyimki)',d:'Small words before a noun; they decide which case the noun takes.',ex:[['w domu','v DOH-moo','v ˈdɔmu','in the house (locative)'],['do domu','doh DOH-moo','dɔ ˈdɔmu','home, to the house (genitive)'],['z bratem','z BRAH-tem','z ˈbratɛm','with brother (instrumental)']]},
+   {t:'Conjunctions (spójniki)',d:'Join words or sentences: i, a, ale, albo, że, bo, jeśli.',ex:[['herbata i kawa','her-BAH-tah ee KAH-vah','xɛrˈbata i ˈkava','tea and coffee'],['Zostałem, bo padało.','zos-TAH-wem boh pah-DAH-woh','zɔˈstawɛm bɔ paˈdawɔ','I stayed because it rained.']]},
+   {t:'Numerals (liczebniki)',d:'Number words. They change by case and gender, and nouns after them change too.',ex:[['jeden, dwa, trzy','YEH-den, dvah, tshih','ˈjɛdɛn, dva, tʂɨ','one, two, three'],['dwa koty','dvah KOH-tih','dva ˈkɔtɨ','two cats'],['pięć kotów','pyench KOH-toof','pjɛɲt͡ɕ ˈkɔtuf','five cats']]},
+   {t:'Interjections (wykrzykniki)',d:'Short feeling words.',ex:[['Och!','oh','ɔx','Oh!'],['Ojej!','OH-yay','ˈɔjɛj','Oh dear!']]}
+  ]},
+  {t:'Gender (rodzaj)',d:'Nouns are masculine, feminine or neuter. In the plural, Polish splits masculine-personal (men, or groups with men) from everything else.',
+   tbl:{head:['gender','"this"','example',''],rows:[['masculine (męski)','ten','ten kot','this cat'],['feminine (żeński)','ta','ta książka','this book'],['neuter (nijaki)','to','to okno','this window'],['plural, men','ci','ci panowie','these gentlemen'],['plural, other','te','te koty','these cats']]}},
+  {t:'Cases (przypadki)',d:'Polish has 7 cases. The ending of a noun, pronoun or adjective shows its case and its job. Click a case to see its questions and examples.',
+   tbl:{head:['case','questions','kot (cat)','książka (book)'],rows:[['Mianownik (nominative)','kto? co?','kot','książka'],['Dopełniacz (genitive)','kogo? czego?','kota','książki'],['Celownik (dative)','komu? czemu?','kotu','książce'],['Biernik (accusative)','kogo? co?','kota','książkę'],['Narzędnik (instrumental)','(z) kim? (z) czym?','kotem','książką'],['Miejscownik (locative)','o kim? o czym?','kocie','książce'],['Wołacz (vocative)','—','kocie!','książko!']]},
+   kids:[
+    {t:'Mianownik — nominative',d:'The subject, the doer. Dictionary form.',ex:[['Kot śpi.','kot shpee','kɔt ɕpi','The cat is sleeping.']]},
+    {t:'Dopełniacz — genitive',d:'Owning ("of"), after nie ma (there is no), after numbers from 5, and after prepositions like do, od, z, bez.',ex:[['Nie ma kota.','nyeh mah KOH-tah','ɲɛ ma ˈkɔta','There is no cat.'],['książka Anny','KSHOWN-shkah AHN-nih','ˈkɕɔ̃ʂka ˈannɨ','Anna\'s book']]},
+    {t:'Celownik — dative',d:'The receiver, "to someone".',ex:[['Daję kotu mleko.','DAH-yeh KOH-too MLEH-koh','ˈdajɛ ˈkɔtu ˈmlɛkɔ','I give the cat milk.']]},
+    {t:'Biernik — accusative',d:'The direct object, what the action is done to. Also after przez, and na/w for movement.',ex:[['Widzę kota.','VEE-dzeh KOH-tah','ˈvid͡zɛ ˈkɔta','I see the cat.'],['Czytam książkę.','CHIH-tahm KSHOWN-shkeh','ˈt͡ʂɨtam ˈkɕɔ̃ʂkɛ','I read a book.']]},
+    {t:'Narzędnik — instrumental',d:'The tool or company ("with"), and after "to be" when saying what someone is.',ex:[['Idę z kotem.','EE-deh s KOH-tem','ˈidɛ s ˈkɔtɛm','I go with the cat.'],['Jestem nauczycielem.','YES-tem nah-oo-chih-CHEH-lem','ˈjɛstɛm nawt͡ʂɨˈt͡ɕɛlɛm','I am a teacher.']]},
+    {t:'Miejscownik — locative',d:'Only after prepositions: w, na, o, po, przy.',ex:[['Mówimy o kocie.','moo-VEE-mih oh KOH-cheh','muˈvimɨ ɔ ˈkɔt͡ɕɛ','We talk about the cat.']]},
+    {t:'Wołacz — vocative',d:'Calling or addressing someone.',ex:[['Kocie!','KOH-cheh','ˈkɔt͡ɕɛ','Cat!'],['Anno!','AHN-noh','ˈannɔ','Anna!']]}
+   ]},
+  {t:'Pronouns',d:'Personal pronouns by case (short forms used after verbs in brackets).',
+   tbl:{head:['case','I','you','he','she'],rows:[['Mianownik','ja','ty','on','ona'],['Dopełniacz','mnie','ciebie','jego / go','jej'],['Celownik','mnie / mi','tobie / ci','jemu / mu','jej'],['Biernik','mnie','ciebie / cię','jego / go','ją'],['Narzędnik','mną','tobą','nim','nią'],['Miejscownik','mnie','tobie','nim','niej']]}},
+  {t:'Verbs',d:'Verbs change by person. Subject pronouns are often left out, because the ending already shows who.',kids:[
+   {t:'Być — to be',d:'Present tense.',tbl:{head:['person','form',''],rows:[['ja','jestem','I am'],['ty','jesteś','you are'],['on / ona / ono','jest','he / she / it is'],['my','jesteśmy','we are'],['wy','jesteście','you (plural) are'],['oni / one','są','they are']]}},
+   {t:'Present of czytać — to read',d:'A regular verb.',tbl:{head:['person','form',''],rows:[['ja','czytam','I read'],['ty','czytasz','you read'],['on / ona','czyta','he / she reads'],['my','czytamy','we read'],['wy','czytacie','you (plural) read'],['oni / one','czytają','they read']]}},
+   {t:'Aspect (aspekt)',d:'Almost every verb comes as a pair: imperfective (ongoing, repeated, unfinished) and perfective (whole, finished, one time). English shows this with continuous or perfect tenses.',
+    ex:[['czytać / przeczytać','CHIH-tach / psheh-CHIH-tach','ˈt͡ʂɨtat͡ɕ, pʂɛˈt͡ʂɨtat͡ɕ','to read / to read (to the end)'],['pisać / napisać','PEE-sach / nah-PEE-sach','ˈpisat͡ɕ, naˈpisat͡ɕ','to write / to write (and finish)'],['robić / zrobić','ROH-beech / ZROH-beech','ˈrɔbit͡ɕ, ˈzrɔbit͡ɕ','to do / to get done']]}
+  ]},
+  {t:'Tenses (czasy)',d:'Polish has three tenses: present, past and future. Past and some future forms show the gender of the person.',kids:[
+   {t:'Present (teraźniejszy)',d:'Now, habits, facts. Only imperfective verbs have a present tense.',ex:[['Czytam książkę.','CHIH-tahm KSHOWN-shkeh','ˈt͡ʂɨtam ˈkɕɔ̃ʂkɛ','I am reading / I read a book.']]},
+   {t:'Past (przeszły)',d:'-ł / -ła / -ło / -li / -ły plus a personal ending. The form shows gender.',
+    tbl:{head:['person','masculine','feminine',''],rows:[['ja','czytałem','czytałam','I read'],['ty','czytałeś','czytałaś','you read'],['on / ona','czytał','czytała','he / she read'],['my','czytaliśmy','czytałyśmy','we read'],['oni / one','czytali','czytały','they read']]},
+    ex:[['Przeczytałem książkę.','psheh-chih-TAH-wem KSHOWN-shkeh','pʂɛt͡ʂɨˈtawɛm ˈkɕɔ̃ʂkɛ','I (man) read the book (to the end).']]},
+   {t:'Future simple (perfective)',d:'Perfective verbs in present-looking forms mean the future.',ex:[['Przeczytam książkę.','psheh-CHIH-tahm KSHOWN-shkeh','pʂɛˈt͡ʂɨtam ˈkɕɔ̃ʂkɛ','I will read the book (to the end).']]},
+   {t:'Future compound (imperfective)',d:'będę, będziesz, będzie… + infinitive or past-form.',ex:[['Będę czytać książkę.','BEH-deh CHIH-tach KSHOWN-shkeh','ˈbɛndɛ ˈt͡ʂɨtat͡ɕ ˈkɕɔ̃ʂkɛ','I will be reading a book.'],['Będę czytał książkę.','BEH-deh CHIH-tahw KSHOWN-shkeh','ˈbɛndɛ ˈt͡ʂɨtaw ˈkɕɔ̃ʂkɛ','I (man) will be reading a book.']]}
+  ]},
+  {t:'Questions',d:'Yes/no questions often start with "czy", or just use a rising voice. Question words: kto, co, gdzie, kiedy, dlaczego, jak.',
+   ex:[['Czy mówisz po polsku?','chih MOO-veesh poh POL-skoo','t͡ʂɨ ˈmuviʂ pɔ ˈpɔlsku','Do you speak Polish?'],['Gdzie mieszkasz?','gjeh MYESH-kahsh','ɡd͡ʑɛ ˈmjɛʂkaʂ','Where do you live?']]},
+  {t:'Negation',d:'Put "nie" before the verb. Unlike English, Polish uses double negation.',
+   ex:[['Nie wiem.','nyeh vyem','ɲɛ vjɛm','I don\'t know.'],['Nic nie wiem.','neets nyeh vyem','ɲit͡s ɲɛ vjɛm','I know nothing (literally: nothing not I-know).']]}
+ ]}
+};
+
+
+let gtSel=null;            // {code, path:[indexes]}
+const gtOpen=new Set();    // open node ids
+function gtLang(code){return LANGUAGES.find(l=>l.code===code)}
+function gtNodeAt(code,path){
+  let n=gtTreeFor(code);
+  for(const i of path){n=(n.kids||[])[i];if(!n)return null}
+  return n;
+}
+// Languages without their own grammar data get a small tree from existing data.
+function gtTreeFor(code){
+  if(GRAMMAR_TREE_DATA[code]) return GRAMMAR_TREE_DATA[code];
+  const l=gtLang(code); if(!l) return {t:code,kids:[]};
+  const order=wordOrderOf(l);
+  return {t:l.name+' grammar',auto:true,
+    d:'Full grammar tree for this language is not written yet. Here is what the translator already knows about it. English and Polish have the full tree.',
+    kids:[
+      {t:'Alphabet / script',alpha:true,d:l.alphabet||'—'},
+      {t:'Pronunciation',d:'How to say "hello".',ex:[[l.hello.text,l.hello.pr||'','', 'hello']]},
+      {t:'Grammar note',d:l.grammar||'—'},
+      {t:'Word order',wo:true,d:'Usual order of Subject, Verb and Object: '+order+'.'}
+    ]};
+}
+function gtFamilyOf(code){try{const [f,b]=langHist(code);return [f,b]}catch(e){return ['Other','']}}
+
+// ---- voice ----
+function gtCanSpeak(code){return ('speechSynthesis' in window)&&!!pickVoiceFor(code)}
+function gtSpeak(code,text,btn){
+  if(!('speechSynthesis' in window))return;
+  const v=pickVoiceFor(code); if(!v)return;
+  window.speechSynthesis.cancel();
+  const u=new SpeechSynthesisUtterance(text);u.voice=v;u.lang=v.lang;
+  if(btn){u.onstart=()=>btn.classList.add('speaking');u.onend=()=>btn.classList.remove('speaking');u.onerror=()=>btn.classList.remove('speaking')}
+  window.speechSynthesis.speak(u);
+}
+function gtSayBtn(code,text){
+  const ok=gtCanSpeak(code);
+  return h('button',{class:'gt-say',title:ok?'Hear it spoken':'No speaking voice for this language on this device',
+    onclick:function(e){e.stopPropagation();gtSpeak(code,text,this)}},'🔊');
+}
+
+// ---- tree (left) ----
+function gtMatches(code,q){
+  if(!q)return true;
+  const l=gtLang(code);q=q.toLowerCase();
+  return l.name.toLowerCase().includes(q)||(NATIVE_NAMES[code]||'').toLowerCase().includes(q)||code.toLowerCase()===q;
+}
+function gtRenderTree(){
+  const box=document.getElementById('gt-tree');box.textContent='';
+  const q=(document.getElementById('gt-search').value||'').trim();
+  const fams={};
+  LANGUAGES.forEach(l=>{if(!gtMatches(l.code,q))return;const [f,b]=gtFamilyOf(l.code);((fams[f]=fams[f]||{})[b||'—']=fams[f][b||'—']||[]).push(l)});
+  const famNames=Object.keys(fams).sort((a,b)=>Object.values(fams[b]).flat().length-Object.values(fams[a]).flat().length);
+  if(!famNames.length){box.appendChild(h('div',{class:'gt-note'},'No language found.'));return}
+  const mk=(id,label,kids,depth,onLabel,extra)=>{
+    const open=gtOpen.has(id)||(!!q&&depth<3);
+    const hasKids=kids&&kids.length;
+    const arrow=h('span',{class:'gt-arrow'+(hasKids?'':' leaf'),onclick:e=>{e.stopPropagation();gtOpen.has(id)?gtOpen.delete(id):gtOpen.add(id);gtRenderTree()}},open?'▼':'▶');
+    const row=h('div',{class:'gt-row'+(gtSel&&gtSel.id===id?' sel':''),'data-gt-id':id,onclick:()=>{if(hasKids)gtOpen.add(id);onLabel&&onLabel()}},arrow,label,extra||null);
+    const wrap=h('div',{class:'gt-node'},row);
+    if(hasKids){const kb=h('div',{class:'gt-kids'+(open?'':' closed')});kids.forEach(k=>kb.appendChild(k));wrap.appendChild(kb)}
+    return wrap;
+  };
+  const grammarNodes=(code,node,path)=>{
+    const id=code+'/'+path.join('.');
+    const kids=(node.kids||[]).map((k,i)=>grammarNodes(code,k,path.concat(i)));
+    return mk(id,node.t,kids,3+path.length,()=>gtSelect(code,path,id),null);
+  };
+  famNames.forEach(f=>{
+    const branches=Object.keys(fams[f]).sort();
+    const brEls=branches.map(b=>{
+      const langEls=fams[f][b].sort((a,c)=>a.name.localeCompare(c.name)).map(l=>{
+        const root=gtTreeFor(l.code);
+        const id=l.code+'/';
+        const kids=(root.kids||[]).map((k,i)=>grammarNodes(l.code,k,[i]));
+        // alphabet branch for every language
+        const alphaId=l.code+'/alpha';
+        if(l.alphabet) kids.unshift(mk(alphaId,'🔤 Alphabet / script',[],4,()=>gtSelect(l.code,'alpha',alphaId)));
+        const full=!!GRAMMAR_TREE_DATA[l.code];
+        return mk(id,(FLAGS[l.code]||'🏳️')+' '+l.name,kids,2,()=>gtSelect(l.code,[],id),full?h('span',{class:'gt-full'},'full'):h('span',{class:'gt-dot',title:'short tree for now'},'·'));
+      });
+      return mk('b:'+f+':'+b,b,langEls,1,null,h('span',{class:'gt-dot'},String(langEls.length)));
+    });
+    box.appendChild(mk('f:'+f,f,brEls,0,null,h('span',{class:'gt-dot'},String(Object.values(fams[f]).flat().length))));
+  });
+}
+function gtSelect(code,path,id){
+  gtSel={code,path,id};
+  const sel=document.getElementById('gt-lang');if(sel.value!==code)sel.value=code;
+  gtRenderTree();gtRenderDetail();
+  const row=document.querySelector('#gt-tree .gt-row.sel');if(row&&row.scrollIntoView)row.scrollIntoView({block:'nearest'});
+  // on phones the details sit under the tree: bring them into view
+  if(window.innerWidth<=700){const d=document.getElementById('gt-detail');d.scrollTop=0;if(d.scrollIntoView)d.scrollIntoView({block:'start'})}
+}
+
+// ---- detail (right) ----
+function gtExample(code,e){
+  const [t,pr,ipa,en]=e;
+  return h('div',{class:'gt-ex'},gtSayBtn(code,t),h('span',{class:'gt-ex-t'},t),
+    pr?h('span',{class:'gt-ex-pr'},pr):null, ipa?h('span',{class:'gt-ex-ipa'},'/'+ipa+'/'):null,
+    en?h('div',{class:'gt-ex-en'},en):null);
+}
+function gtTable(tbl){
+  return h('div',{style:'overflow-x:auto'},h('table',{class:'gt-table'},
+    h('tr',null,tbl.head.map(c=>h('th',null,c))),
+    tbl.rows.map(r=>h('tr',null,r.map(c=>h('td',null,c))))));
+}
+function gtLetters(code,alpha){
+  const parts=String(alpha||'').split(/\s+/).filter(Boolean);
+  // descriptions like "Hiragana + Katakana + Kanji (2000+)" are shown as text, not as letter buttons
+  if(parts.length<2||/[+()]/.test(String(alpha))||parts.some(p=>p.length>3)) return h('div',{class:'alphabet-display'},alpha||'—');
+  return h('div',{class:'gt-letters'},parts.map(p=>h('button',{class:'gt-letter',title:'Hear '+p,onclick:function(){gtSpeak(code,p.replace(/\(.*?\)/g,'').trim(),null)}},p)));
+}
+function gtRenderDetail(){
+  const box=document.getElementById('gt-detail');box.textContent='';
+  if(!gtSel){
+    box.appendChild(h('div',{class:'gt-h'},'🌲 Grammar tree'));
+    box.appendChild(h('div',{class:'gt-text'},'Pick a language in the tree. Open it to see its grammar topics: word order, parts of speech, cases, verbs, tenses, questions and more. Click 🔊 to hear any example or letter.'));
+    box.appendChild(h('div',{class:'gt-kids-list'},
+      h('button',{class:'gt-btn',onclick:()=>gtJump('en')},'🇬🇧 English (full)'),
+      h('button',{class:'gt-btn',onclick:()=>gtJump('pl')},'🇵🇱 Polish (full)')));
+    return;
+  }
+  const {code,path}=gtSel, l=gtLang(code); if(!l)return;
+  const root=gtTreeFor(code);
+  if(path==='alpha'){
+    box.appendChild(h('div',{class:'gt-crumb'},(FLAGS[code]||'')+' '+l.name+' › Alphabet / script'));
+    box.appendChild(h('div',{class:'gt-h'},'🔤 Alphabet / script'));
+    box.appendChild(gtLetters(code,l.alphabet));
+    box.appendChild(h('div',{class:'gt-note'},gtCanSpeak(code)?'Click a letter to hear it.':'No speaking voice for this language on this device.'));
+    box.appendChild(h('div',{class:'gt-sub'},'Sample'));
+    box.appendChild(gtExample(code,[l.hello.text,l.hello.pr||'','','hello']));
+    return;
+  }
+  const node=gtNodeAt(code,path)||root;
+  const names=[(FLAGS[code]||'')+' '+l.name];
+  let n=root; for(const i of path){n=n.kids[i];names.push(n.t)}
+  box.appendChild(h('div',{class:'gt-crumb'},names.join(' › ')));
+  box.appendChild(h('div',{class:'gt-h'},path.length?node.t:root.t));
+  if(node.d) box.appendChild(h('div',{class:'gt-text'},node.d));
+  if(node.wo){
+    const order=wordOrderOf(l).split('');
+    box.appendChild(h('div',{class:'prof-wo',style:'display:flex;gap:6px;margin:6px 0'},order.map(r=>h('span',{style:'background:'+(ROLE_COLOR[r]||'#333')+';padding:3px 8px;border-radius:4px;color:#000;font-size:12px'},ROLE_NAME[r]||r))));
+  }
+  if(node.tbl) box.appendChild(gtTable(node.tbl));
+  if(node.ex&&node.ex.length){
+    box.appendChild(h('div',{class:'gt-sub'},'Examples'));
+    node.ex.forEach(e=>box.appendChild(gtExample(code,e)));
+    const ipaBtn=h('button',{class:'gt-btn',style:'margin-top:6px'},'🗣️ get real IPA');
+    ipaBtn.onclick=async function(){
+      ipaBtn.disabled=true;ipaBtn.textContent='…';
+      const items=node.ex.map(e=>({code,text:e[0],key:'gt|'+code+'|'+e[0]}));
+      try{await ipaCompute(items)}catch(err){console.warn('grammar tree IPA failed',err)}
+      if(!ipaCache) ipaCache=loadIpaCache();
+      box.querySelectorAll('.gt-ex').forEach((row,i)=>{
+        const v=ipaCache[items[i].key];let s=row.querySelector('.gt-real-ipa');
+        if(!s){s=h('span',{class:'gt-ex-ipa gt-real-ipa'});row.appendChild(s)}
+        s.textContent=v?'real: /'+v+'/'+ipaApprox(code):(v===''?'real IPA not available':'');
+      });
+      ipaBtn.disabled=false;ipaBtn.textContent='🗣️ get real IPA';
+    };
+    box.appendChild(ipaBtn);
+  }
+  if(!path.length){
+    box.appendChild(h('div',{class:'gt-sub'},'Alphabet / script'));
+    box.appendChild(gtLetters(code,l.alphabet));
+    box.appendChild(h('div',{class:'gt-sub'},'Hello'));
+    box.appendChild(gtExample(code,[l.hello.text,l.hello.pr||'','','hello']));
+    box.appendChild(h('div',{class:'gt-kids-list'},
+      h('button',{class:'gt-btn',onclick:()=>{closeGrammarTree();openProfile(code)}},'📖 Language profile'),
+      h('button',{class:'gt-btn',onclick:()=>{closeGrammarTree();openGrammarGraphicFor(code)}},'📐 Grammar graphic')));
+  }
+  if(node.kids&&node.kids.length){
+    box.appendChild(h('div',{class:'gt-sub'},'Inside'));
+    box.appendChild(h('div',{class:'gt-kids-list'},node.kids.map((k,i)=>h('button',{class:'gt-btn',onclick:()=>{const p=path.concat(i);gtOpen.add(code+'/'+path.join('.'));gtOpen.add(code+'/');gtSelect(code,p,code+'/'+p.join('.'))}},k.t))));
+  }
+  if(root.auto&&!path.length) box.appendChild(h('div',{class:'gt-note'},'Short tree for now · full trees: English, Polish.'));
+}
+function gtJump(code){
+  const [f,b]=gtFamilyOf(code);
+  gtOpen.add('f:'+f);gtOpen.add('b:'+f+':'+(b||'—'));gtOpen.add(code+'/');
+  document.getElementById('gt-search').value='';
+  gtSelect(code,[],code+'/');
+}
+
+// ---- open / close ----
+function openGrammarTree(code){
+  const ov=document.getElementById('gt-overlay');ov.classList.add('open');
+  if(code) gtJump(code); else {gtRenderTree();gtRenderDetail()}
+}
+function closeGrammarTree(){
+  document.getElementById('gt-overlay').classList.remove('open');
+  try{window.speechSynthesis&&speechSynthesis.cancel()}catch(e){}
+}
+(function initGrammarTree(){
+  const css=document.createElement('style');css.textContent=GT_CSS;document.head.appendChild(css);
+  const ov=h('div',{id:'gt-overlay',onclick:e=>{if(e.target===ov)closeGrammarTree()}});
+  const langSel=h('select',{id:'gt-lang',title:'Jump to a language'});
+  langSel.appendChild(h('option',{value:''},'— language —'));
+  LANGUAGES.slice().sort((a,b)=>a.name.localeCompare(b.name)).forEach(l=>langSel.appendChild(h('option',{value:l.code},(FLAGS[l.code]||'')+' '+l.name+(GRAMMAR_TREE_DATA[l.code]?' ★':''))));
+  langSel.onchange=()=>{if(langSel.value)gtJump(langSel.value)};
+  const search=h('input',{id:'gt-search',type:'search',placeholder:'Find language…','aria-label':'Find language'});
+  search.oninput=()=>gtRenderTree();
+  ov.appendChild(h('div',{id:'gt-box',role:'dialog','aria-label':'Grammar tree'},
+    h('div',{id:'gt-bar'},h('span',{class:'gt-title'},'🌲 Grammar tree'),langSel,search,
+      h('button',{onclick:()=>{gtOpen.clear();gtRenderTree()},title:'Close all branches'},'fold all'),
+      h('button',{onclick:closeGrammarTree,'aria-label':'Close the grammar tree'},'✕')),
+    h('div',{id:'gt-main'},h('div',{id:'gt-tree'}),h('div',{id:'gt-detail'}))));
+  document.body.appendChild(ov);
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&ov.classList.contains('open'))closeGrammarTree()});
+  // button next to 🌳 TREE in the bottom time bar
+  const bar=document.getElementById('time-bar');
+  if(bar){const b=h('button',{id:'gt-toggle',title:'Grammar tree: grammar of each language, clickable'},'🌲 GRAMMAR');b.onclick=()=>openGrammarTree();bar.insertBefore(b,bar.firstChild)}
+  // open languages' families by default for the two full trees
+  ['en','pl'].forEach(c=>{const [f,b]=gtFamilyOf(c);gtOpen.add('f:'+f);gtOpen.add('b:'+f+':'+(b||'—'))});
+  // link from the language side panel's grammar button area
+  const addProfileLink=()=>{
+    const body=document.getElementById('prof-body');if(!body||body.querySelector('.gt-prof-btn'))return;
+    const secs=[...body.querySelectorAll('.prof-sec')];
+    const g=secs.find(s=>{const t=s.querySelector('.prof-sec-t');return t&&t.textContent.trim()==='Grammar'});
+    const code=(profHistory[profIndex]);
+    if(g&&code) g.appendChild(h('button',{class:'prof-btn gt-prof-btn',style:'margin-top:8px;margin-left:6px',onclick:()=>{closeProfile();openGrammarTree(code)}},'🌲 Grammar tree'));
+  };
+  const _op=openProfile;openProfile=function(code,fh){_op(code,fh);try{addProfileLink()}catch(e){console.warn(e)}};
+  const q=new URLSearchParams(location.search);
+  if(q.get('grammar')==='tree') openGrammarTree(q.get('glang')||undefined);
+})();
+
+</script>
 </body>
 </html>
