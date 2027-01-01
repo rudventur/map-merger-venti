@@ -46,6 +46,9 @@ function getZoom() {
 // Draw base map tiles with smooth scaling
 function drawTiles() {
   const { z, frac } = getZoom();
+  // Esri's gray base maps stop at zoom 16. Use the detailed street map closer in.
+  const closeGray = ['dark', 'darkclean', 'positron'].includes(G.curTileLayer) && z > 16;
+  const tileUrl = closeGray ? TILE_URLS.voyager : TILE_URLS[G.curTileLayer];
   // Scale factor: at frac=0 tiles are 1x, at frac=0.99 they're ~2x (next zoom level)
   const scale = Math.pow(2, frac);
   const scaledTile = TILE_SIZE * scale;
@@ -66,9 +69,14 @@ function drawTiles() {
       const px = cv.width / 2 + (tx - cx) * scaledTile;
       const py = cv.height / 2 + (ty - cy) * scaledTile;
 
-      const tile = loadTile(wtx, ty, z, TILE_URLS[G.curTileLayer]);
+      const tile = loadTile(wtx, ty, z, tileUrl);
       if (tile._loaded) {
+        if (closeGray && G.curTileLayer !== 'positron') {
+          ctx.save();
+          ctx.filter = 'invert(1) hue-rotate(180deg) brightness(1.5) saturate(.7)';
+        }
         ctx.drawImage(tile, Math.floor(px), Math.floor(py), Math.ceil(scaledTile) + 1, Math.ceil(scaledTile) + 1);
+        if (closeGray && G.curTileLayer !== 'positron') ctx.restore();
       } else if (!tile._failed) {
         ctx.fillStyle = (G.curTileLayer === 'dark' || G.curTileLayer === 'darkclean') ? '#1a1a2e' : '#eee';
         ctx.fillRect(Math.floor(px), Math.floor(py), Math.ceil(scaledTile), Math.ceil(scaledTile));

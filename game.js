@@ -467,6 +467,7 @@ function loop() {
   drawWindOverlay();       // 14d. Wind direction arrows
   drawTempOverlay();       // 14e. Temperature colour tint
   drawHumidityOverlay();   // 14f. Humidity fog effect
+  if (typeof window.drawNearbyTransitTimes === 'function') window.drawNearbyTransitTimes();
   drawPlayer();            // 15. Player sprite
   drawPlaneAtmosphereEnd();// 15b. End turbulence shake
   drawHUD();               // 16. Compass + coords
