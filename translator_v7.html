@@ -26,7 +26,7 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:'Fira C
 
 #header{position:fixed;top:0;left:0;right:0;z-index:800;background:linear-gradient(180deg,rgba(10,10,10,.97),rgba(10,10,10,.85));backdrop-filter:blur(8px);border-bottom:1px solid var(--border);padding:.5rem 1rem;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 #header h1{font-family:'Orbitron',monospace;font-size:clamp(12px,2vw,18px);color:var(--green);text-shadow:var(--glow-green);letter-spacing:2px;white-space:nowrap}
-.hdr-btn{background:rgba(0,0,0,.3);border:1px solid var(--border);color:var(--dim);padding:4px 10px;border-radius:5px;font-family:'Fira Code',monospace;font-size:10px;cursor:pointer;transition:all .2s;white-space:nowrap}
+.hdr-btn{background:rgba(0,0,0,.3);border:1px solid var(--border);color:var(--dim);padding:6px 10px;min-height:32px;display:inline-flex;align-items:center;border-radius:5px;font-family:'Fira Code',monospace;font-size:10px;cursor:pointer;transition:all .2s;white-space:nowrap}
 .hdr-btn:hover{color:var(--text);border-color:var(--dim)}
 .hdr-btn.active{color:var(--amber);border-color:var(--amber)}
 
@@ -255,7 +255,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;heigh
     <label>ALL SIZE</label>
     <input type="range" id="sizeSlider" min="12" max="48" value="28" style="width:80px" oninput="updateGlobalSize(this.value)">
   </div>
-  <div style="margin-left:auto;display:flex;align-items:center;gap:6px">
+  <div style="margin-left:auto;display:flex;align-items:center;gap:6px;flex-wrap:wrap;max-width:100%">
     <button class="hdr-btn" id="btn-move" onclick="toggleMoveMode()">📌 MOVE</button>
     <button class="hdr-btn" onclick="randomiseAll()" title="Randomise sizes, zoom, position">🎲 RANDOM</button>
     <button class="hdr-btn" onclick="saveToTxt()" title="Save state to .txt">💾 SAVE</button>
